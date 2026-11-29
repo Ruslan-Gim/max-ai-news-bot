@@ -1,0 +1,3 @@
+httpx>=0.27
+certifi
+python-dotenv>=1.0

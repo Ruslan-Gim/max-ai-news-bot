@@ -1,0 +1,29 @@
+# Ручная проверка: пускает ли MAX API запросы с серверов GitHub (зарубежные IP).
+# Запуск: вкладка Actions → «Проверка связи с MAX» → Run workflow.
+name: Проверка связи с MAX
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Установка зависимостей
+        run: pip install -r requirements.txt
+
+      # Просто полезно видеть в логе, из какой страны идёт запрос
+      - name: Откуда запускаемся
+        run: curl -s https://ipinfo.io/country || true
+
+      - name: check_bot
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+        run: python -m scripts.check_bot

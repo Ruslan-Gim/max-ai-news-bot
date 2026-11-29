@@ -1,0 +1,17 @@
+# Секреты
+.env
+
+# Личные заметки для Claude Code
+CLAUDE.md
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
