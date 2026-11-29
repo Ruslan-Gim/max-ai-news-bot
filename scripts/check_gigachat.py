@@ -64,19 +64,35 @@ def main() -> None:
             print(f"  ❌ {exc.__class__.__name__}: {exc}")
             sys.exit(1)
 
-        print("3. Запросы к модели:")
+        print("3. Запросы к моделям:")
         try:
-            models = giga.get_models()
-            print("  ✅ доступные модели:", ", ".join(m.id_ for m in models.data))
-            resp = giga.chat("Ответь одним словом: столица России?")
-            print(f"  ✅ ответ: {resp.choices[0].message.content!r}")
-            print(f"     модель {resp.model}, токенов: {resp.usage.total_tokens}")
-            print(f"     адрес API: {base_url}")
+            models = [m.id_ for m in giga.get_models().data]
         except Exception as exc:
             print(f"  ❌ {exc.__class__.__name__}: {exc}")
             sys.exit(1)
+        print("  список:", ", ".join(models))
 
-    print("\n🎉 GigaChat доступен.")
+        # Пробуем каждую чат-модель коротким запросом (~20 токенов на модель):
+        # так видно, какие реально входят в Freemium, а какие требуют оплаты.
+        working = []
+        for name in models:
+            if "embed" in name.lower():
+                continue  # модели эмбеддингов не умеют отвечать текстом
+            payload = {"model": name, "messages": [
+                {"role": "user", "content": "Ответь одним словом: столица России?"}]}
+            try:
+                resp = giga.chat(payload)
+                answer = resp.choices[0].message.content.strip()[:40]
+                print(f"  ✅ {name:<20} ответ {answer!r}, токенов {resp.usage.total_tokens}")
+                working.append(name)
+            except Exception as exc:
+                print(f"  ❌ {name:<20} {exc.__class__.__name__}: {str(exc)[:120]}")
+
+    print(f"\nАдрес API: {base_url}")
+    if not working:
+        print("❌ Ни одна модель не ответила.")
+        sys.exit(1)
+    print("🎉 GigaChat доступен. Рабочие модели:", ", ".join(working))
 
 
 if __name__ == "__main__":
