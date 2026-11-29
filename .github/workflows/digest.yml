@@ -1,0 +1,44 @@
+# Еженедельный выпуск дайджеста новостей ИИ в беседу MAX.
+#  - автоматически: по понедельникам в 07:17 UTC = 10:17 МСК
+#    (минута не :00 — в начале часа очередь GitHub Actions перегружена);
+#  - вручную: вкладка Actions → «Дайджест новостей ИИ» → Run workflow,
+#    галочка «dry-run» — только напечатать пост в логе, не отправлять.
+name: Дайджест новостей ИИ
+
+on:
+  schedule:
+    - cron: "17 7 * * 1"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "dry-run: напечатать пост, не отправлять в MAX"
+        type: boolean
+        default: true
+
+# Не даём двум запускам работать одновременно — иначе в беседу уйдут два поста
+concurrency:
+  group: digest
+  cancel-in-progress: false
+
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Установка зависимостей
+        run: pip install -r requirements.txt
+
+      - name: Выпуск дайджеста
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          MAX_CHAT_ID: ${{ secrets.MAX_CHAT_ID }}
+          GIGACHAT_CREDENTIALS: ${{ secrets.GIGACHAT_CREDENTIALS }}
+        # По расписанию inputs пустые → обычный запуск с отправкой
+        run: python -m newsbot.main ${{ inputs.dry_run && '--dry-run' || '' }}
