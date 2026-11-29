@@ -1,0 +1,28 @@
+# Ручная проверка: пускает ли GigaChat запросы с серверов GitHub (зарубежные IP).
+# Запуск: вкладка Actions → «Проверка связи с GigaChat» → Run workflow.
+name: Проверка связи с GigaChat
+
+on:
+  workflow_dispatch:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Установка зависимостей
+        run: pip install -r requirements.txt
+
+      - name: Откуда запускаемся
+        run: curl -s https://ipinfo.io/country || true
+
+      - name: check_gigachat
+        env:
+          GIGACHAT_CREDENTIALS: ${{ secrets.GIGACHAT_CREDENTIALS }}
+        run: python -m scripts.check_gigachat
