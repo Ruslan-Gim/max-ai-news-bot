@@ -53,6 +53,7 @@ class NewsItem:
     summary: str          # описание без HTML, обрезанное
     published: datetime   # всегда с часовым поясом (UTC)
     source: str
+    rank: int = 0         # позиция в своей ленте (0 — первая); для фолбэка «топ Хабра»
 
 
 # ---------- вспомогательные функции ----------
@@ -87,7 +88,7 @@ def parse_date(value: str | None) -> datetime | None:
     return dt.astimezone(timezone.utc)
 
 
-def _norm_title(title: str) -> str:
+def norm_title(title: str) -> str:
     """Заголовок для сравнения: нижний регистр, только буквы и цифры."""
     return re.sub(r"[^\w]+", " ", title.lower()).strip()
 
@@ -110,6 +111,7 @@ def parse_feed(xml_text: str, source: Source) -> list[NewsItem]:
             summary=clean_html(el.findtext("description", "")),
             published=published,
             source=source.name,
+            rank=len(items),
         ))
     return items
 
@@ -132,7 +134,7 @@ def deduplicate(items: list[NewsItem], threshold: float = 0.8) -> list[NewsItem]
     for item in items:
         if item.link in seen_links:
             continue
-        title = _norm_title(item.title)
+        title = norm_title(item.title)
         if any(SequenceMatcher(None, title, t).ratio() > threshold for t in seen_titles):
             continue
         seen_links.add(item.link)
