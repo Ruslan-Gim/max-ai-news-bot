@@ -1,13 +1,25 @@
 # Еженедельный выпуск дайджеста новостей ИИ в беседу MAX.
-#  - автоматически: по понедельникам в 07:17 UTC = 10:17 МСК
-#    (минута не :00 — в начале часа очередь GitHub Actions перегружена);
+#  - автоматически: по понедельникам, три попытки (UTC → МСК):
+#      07:17 → 10:17 (основная), 09:47 → 12:47 и 12:17 → 15:17 (резервные).
+#    GitHub не гарантирует запуск по расписанию и при нагрузке может его пропустить,
+#    поэтому попыток несколько. Перед отправкой шаг «Проверка дублей» смотрит,
+#    был ли сегодня успешный выпуск, и если был — ничего не отправляет.
+#    Минуты не :00 — в начале часа очередь GitHub Actions перегружена;
 #  - вручную: вкладка Actions → «Дайджест новостей ИИ» → Run workflow,
 #    галочка «dry-run» — только напечатать пост в логе, не отправлять.
 name: Дайджест новостей ИИ
 
+# Название запуска в списке Actions. По нему проверка дублей отличает
+# настоящий выпуск («Выпуск …») от пробного прогона.
+run-name: >-
+  ${{ github.event_name == 'schedule' && 'Выпуск (по расписанию)'
+  || (inputs.dry_run && 'Пробный прогон (dry-run)' || 'Выпуск (вручную)') }}
+
 on:
   schedule:
     - cron: "17 7 * * 1"
+    - cron: "47 9 * * 1"
+    - cron: "17 12 * * 1"
   workflow_dispatch:
     inputs:
       dry_run:
@@ -15,27 +27,55 @@ on:
         type: boolean
         default: true
 
-# Не даём двум запускам работать одновременно — иначе в беседу уйдут два поста
+# Не даём двум запускам работать одновременно — второй ждёт окончания первого
 concurrency:
   group: digest
   cancel-in-progress: false
+
+# GITHUB_TOKEN должен уметь читать список запусков (для проверки дублей)
+permissions:
+  actions: read
+  contents: read
 
 jobs:
   digest:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
+      # Только для настоящего выпуска: был ли сегодня (UTC) успешный выпуск?
+      - name: Проверка дублей
+        id: guard
+        if: ${{ !inputs.dry_run }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          today=$(date -u +%Y-%m-%d)
+          count=$(gh run list --repo "$GITHUB_REPOSITORY" --workflow digest.yml \
+            --status success --created ">=$today" --limit 50 \
+            --json databaseId,displayTitle \
+            --jq "[.[] | select(.databaseId != $GITHUB_RUN_ID)
+                       | select(.displayTitle | startswith(\"Выпуск\"))] | length")
+          echo "Успешных выпусков сегодня: $count"
+          if [ "$count" -gt 0 ]; then
+            echo "Выпуск уже был — пропускаем, чтобы не отправить второй пост."
+            echo "skip=true" >> "$GITHUB_OUTPUT"
+          fi
+
       - uses: actions/checkout@v5
+        if: steps.guard.outputs.skip != 'true'
 
       - uses: actions/setup-python@v6
+        if: steps.guard.outputs.skip != 'true'
         with:
           python-version: "3.12"
           cache: pip
 
       - name: Установка зависимостей
+        if: steps.guard.outputs.skip != 'true'
         run: pip install -r requirements.txt
 
       - name: Выпуск дайджеста
+        if: steps.guard.outputs.skip != 'true'
         env:
           MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
           MAX_CHAT_ID: ${{ secrets.MAX_CHAT_ID }}
