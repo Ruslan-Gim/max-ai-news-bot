@@ -42,7 +42,7 @@ def run(dry_run: bool = False, days: int = 7) -> int:
         print(f"[llm] ошибка: {err}")
     print(f"[llm] выбрала: {selection.model}, токенов: {selection.tokens}")
 
-    # 2а. Фильтр негативной окраски в заголовках (векторы GigaChat Embeddings)
+    # 2а. Фильтр негативной окраски в заголовках (векторы слов + подтверждение GigaChat)
     for line in neutralize_picks(selection.picks, config.GIGACHAT_CREDENTIALS,
                                  config.GIGACHAT_SCOPE, config.GIGACHAT_MODELS,
                                  base_url=config.GIGACHAT_BASE_URL,
