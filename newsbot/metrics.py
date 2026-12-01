@@ -4,8 +4,8 @@
 - data/metrics.csv — ежедневный снимок: число участников, людей, ботов,
   сообщений и новых участников за последние 7 дней;
 - data/joins.csv — дата вступления каждого текущего участника и тип
-  (human / bot). По нему восстанавливается рост беседы, в том числе
-  до появления нашего бота.
+  (human / bot / this_bot — наш бот). По нему восстанавливается рост беседы,
+  в том числе до появления нашего бота.
 
 Ограничение: MAX отдаёт только тех, кто СЕЙЧАС в беседе. Кто вступил и вышел,
 в joins.csv не попадёт — поэтому снимки metrics.csv копим каждый день.
@@ -46,8 +46,19 @@ def fetch_members(bot: MaxClient, chat_id: int) -> list[dict]:
             return members
 
 
-def take_snapshot(chat: dict, members: list[dict], now: datetime) -> tuple[dict, list[tuple[str, str]]]:
-    """Посчитать метрики дня и список вступлений (дата, тип) без личных данных."""
+def member_kind(member: dict, bot_id: int | None) -> str:
+    """Тип участника: this_bot — наш бот, bot — другой бот, human — человек."""
+    if bot_id is not None and member.get("user_id") == bot_id:
+        return "this_bot"
+    return "bot" if member.get("is_bot") else "human"
+
+
+def take_snapshot(chat: dict, members: list[dict], now: datetime,
+                  bot_id: int | None = None) -> tuple[dict, list[tuple[str, str]]]:
+    """Посчитать метрики дня и список вступлений (дата, тип) без личных данных.
+
+    Дата вступления нашего бота (this_bot) — граница «до/после» для анализа.
+    """
     humans = [m for m in members if not m.get("is_bot")]
     week_ago = now - timedelta(days=7)
     new_7d = sum(1 for m in humans if m.get("join_time") and ms_to_dt(m["join_time"]) >= week_ago)
@@ -60,7 +71,7 @@ def take_snapshot(chat: dict, members: list[dict], now: datetime) -> tuple[dict,
         "new_humans_7d": new_7d,
     }
     joins = sorted(
-        (ms_to_dt(m["join_time"]).strftime("%Y-%m-%d"), "bot" if m.get("is_bot") else "human")
+        (ms_to_dt(m["join_time"]).strftime("%Y-%m-%d"), member_kind(m, bot_id))
         for m in members if m.get("join_time")
     )
     return row, joins
@@ -90,9 +101,10 @@ def main() -> None:
         sys.stdout.reconfigure(encoding="utf-8")
     chat_id = int(config.MAX_CHAT_ID)
     with MaxClient(config.MAX_BOT_TOKEN) as bot:
+        bot_id = bot.get_me().get("user_id")      # чтобы узнать «своего» бота среди участников
         chat = bot.get_chat(chat_id)
         members = fetch_members(bot, chat_id)
-    row, joins = take_snapshot(chat, members, datetime.now(timezone.utc))
+    row, joins = take_snapshot(chat, members, datetime.now(timezone.utc), bot_id)
     save(row, joins)
     print("Снимок дня:", row)
     print(f"Вступлений в joins.csv: {len(joins)}")

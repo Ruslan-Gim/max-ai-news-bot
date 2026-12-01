@@ -41,13 +41,17 @@ jobs:
           MAX_CHAT_ID: ${{ secrets.MAX_CHAT_ID }}
         run: python -m newsbot.metrics
 
+      # «До/после бота», эффект выпусков и прогноз → data/audience_report.md
+      - name: Отчёт по аудитории
+        run: python -m newsbot.audience
+
       - name: Коммит данных и активность репозитория
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/metrics.csv data/joins.csv
+          git add data/metrics.csv data/joins.csv data/audience_report.md
           if git diff --cached --quiet; then
             echo "Данные не изменились."
           else
