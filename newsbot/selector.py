@@ -62,6 +62,7 @@ SYSTEM_PROMPT = """\
 class Pick:
     item: NewsItem
     summary: str          # пустая строка — резюме нет (фолбэк)
+    title: str = ""       # заголовок для поста, если исходный переписан (tone.py)
 
 
 @dataclass

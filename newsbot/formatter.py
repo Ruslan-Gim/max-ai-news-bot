@@ -63,7 +63,8 @@ def build_post(selection: Selection, now: datetime | None = None, days: int = 7)
     def render(summary_limit: int | None) -> str:
         blocks = [header]
         for n, pick in enumerate(selection.picks, 1):
-            lines = [f"**{n}. {clean_title(pick.item.title)}**"]
+            title = pick.title or pick.item.title   # переписанный заголовок, если есть
+            lines = [f"**{n}. {clean_title(title)}**"]
             if pick.summary and summary_limit != 0:  # 0 — совсем без резюме
                 summary = pick.summary if summary_limit is None else _shorten(pick.summary, summary_limit)
                 lines.append(summary)

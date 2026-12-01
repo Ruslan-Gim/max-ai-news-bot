@@ -21,6 +21,7 @@ from newsbot.formatter import build_post
 from newsbot.max_client import MaxClient, MaxError, build_ssl_context
 from newsbot.rss import collect_news
 from newsbot.selector import select_news
+from newsbot.tone import neutralize_picks
 
 
 def run(dry_run: bool = False, days: int = 7) -> int:
@@ -40,6 +41,13 @@ def run(dry_run: bool = False, days: int = 7) -> int:
     for err in selection.errors:
         print(f"[llm] ошибка: {err}")
     print(f"[llm] выбрала: {selection.model}, токенов: {selection.tokens}")
+
+    # 2а. Фильтр негативной окраски в заголовках (векторы GigaChat Embeddings)
+    for line in neutralize_picks(selection.picks, config.GIGACHAT_CREDENTIALS,
+                                 config.GIGACHAT_SCOPE, config.GIGACHAT_MODELS,
+                                 base_url=config.GIGACHAT_BASE_URL,
+                                 ssl_context=build_ssl_context()):
+        print(f"[tone] {line}")
 
     # 3. Текст поста
     post = build_post(selection, days=days)
