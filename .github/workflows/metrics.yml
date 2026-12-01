@@ -1,0 +1,58 @@
+# Ежедневный сбор метрик беседы (для сравнения «до/после бота» и прогноза).
+#  - автоматически: каждый день в 18:41 UTC = 21:41 МСК;
+#  - вручную: Actions → «Метрики беседы» → Run workflow.
+# Результат — коммит data/metrics.csv и data/joins.csv. Ежедневный коммит заодно
+# поддерживает активность репозитория, чтобы GitHub не отключил расписание.
+name: Метрики беседы
+
+on:
+  schedule:
+    - cron: "41 18 * * *"
+  workflow_dispatch:
+
+# Своя очередь (в общей с выпуском ожидающий запуск мог бы отмениться).
+# Если выпуск и метрики коммитят одновременно, конфликт решает git pull --rebase.
+concurrency:
+  group: metrics
+  cancel-in-progress: false
+
+permissions:
+  actions: write    # повторно включать workflow выпуска
+  contents: write   # коммитить данные
+
+jobs:
+  metrics:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Установка зависимостей
+        run: pip install -r requirements.txt
+
+      - name: Снимок метрик
+        env:
+          MAX_BOT_TOKEN: ${{ secrets.MAX_BOT_TOKEN }}
+          MAX_CHAT_ID: ${{ secrets.MAX_CHAT_ID }}
+        run: python -m newsbot.metrics
+
+      - name: Коммит данных и активность репозитория
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add data/metrics.csv data/joins.csv
+          if git diff --cached --quiet; then
+            echo "Данные не изменились."
+          else
+            git commit -m "Метрики: $(date -u +%Y-%m-%d)"
+            git pull --rebase --quiet
+            git push
+          fi
+          gh api -X PUT "repos/$GITHUB_REPOSITORY/actions/workflows/digest.yml/enable"

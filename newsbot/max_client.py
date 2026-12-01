@@ -77,6 +77,17 @@ class MaxClient:
             params["types"] = ",".join(types)
         return self._request("GET", "/updates", params=params)
 
+    def get_chat(self, chat_id: int) -> dict:
+        """Информация о беседе (название, тип, число участников и т.п.)."""
+        return self._request("GET", f"/chats/{chat_id}")
+
+    def get_members(self, chat_id: int, marker: int | None = None, count: int = 100) -> dict:
+        """Список участников беседы порциями по count; marker — с какого места продолжать."""
+        params: dict[str, Any] = {"count": count}
+        if marker is not None:
+            params["marker"] = marker
+        return self._request("GET", f"/chats/{chat_id}/members", params=params)
+
     def send_message(self, chat_id: int, text: str, fmt: str | None = "markdown",
                      disable_link_preview: bool = True) -> dict:
         """Отправить текстовое сообщение в групповой чат или канал."""
